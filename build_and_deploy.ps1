@@ -5,7 +5,8 @@ $services = @(
     @{ dir="auth"; tag="auth-service" },
     @{ dir="inventory"; tag="inventory-service" },
     @{ dir="order"; tag="order-service" },
-    @{ dir="notification"; tag="notification-service" }
+    @{ dir="notification"; tag="notification-service" },
+    @{ dir="self-healing-engine"; tag="nexus-agent" }
 )
 
 Write-Host "========================================="

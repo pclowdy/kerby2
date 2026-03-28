@@ -1,0 +1,99 @@
+# ==========================================
+# NEXUS AGENT (Self-Healing & Chaos Engine)
+# ==========================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: nexus-sa
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: nexus-cluster-role
+rules:
+  # Standard capabilities for viewing workloads
+  - apiGroups: ["", "apps"]
+    resources: ["pods", "deployments", "nodes"]
+    verbs: ["get", "list", "watch"]
+  # Explicitly grant ability to manage deployments (for rollout restart and scale)
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["patch", "update", "scale"]
+  # Explicitly grant pod execution and deletion
+  - apiGroups: [""]
+    resources: ["pods", "pods/exec"]
+    verbs: ["delete", "create", "patch"]
+  # Chaos Mesh integration
+  - apiGroups: ["chaos-mesh.org"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch", "create", "delete", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: nexus-cluster-binding
+subjects:
+  - kind: ServiceAccount
+    name: nexus-sa
+    namespace: default
+roleRef:
+  kind: ClusterRole
+  name: nexus-cluster-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nexus-agent
+  labels:
+    app: nexus-agent
+spec:
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http
+  selector:
+    app: nexus-agent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nexus-agent
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nexus-agent
+  template:
+    metadata:
+      labels:
+        app: nexus-agent
+    spec:
+      serviceAccountName: nexus-sa
+      containers:
+        - name: nexus-agent
+          image: gcr.io/local-dev/nexus-agent:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+          livenessProbe:
+            httpGet:
+              path: /_health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /_health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
